@@ -1,0 +1,6 @@
+[mysqld]
+# Database tidak boleh terekspos ke IP publik (Tier 3 terisolasi)
+bind-address = 127.0.0.1
+skip-name-resolve = 1
+local-infile = 0
+symbolic-links = 0

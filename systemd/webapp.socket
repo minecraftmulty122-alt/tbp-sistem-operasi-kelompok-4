@@ -1,0 +1,10 @@
+[Unit]
+Description=Socket backend webapp (127.0.0.1:8000) - menahan koneksi saat service restart
+
+[Socket]
+ListenStream=127.0.0.1:8000
+Backlog=1024
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

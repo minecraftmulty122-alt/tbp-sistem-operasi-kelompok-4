@@ -1,0 +1,38 @@
+[Unit]
+Description=Enterprise Multi-Tier Backend Application Service
+After=network.target mariadb.service webapp.socket
+Wants=mariadb.service
+Requires=webapp.socket
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=webapp
+Group=webapp
+Environment=USER=webapp
+WorkingDirectory=/var/www/webapp
+EnvironmentFile=/etc/webapp/webapp.env
+ExecStart=/usr/bin/python3 /var/www/webapp/app.py
+Restart=always
+RestartSec=200ms
+
+# Security Hardening & Sandboxing
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadWritePaths=/var/www/webapp/data /var/log/webapp
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
