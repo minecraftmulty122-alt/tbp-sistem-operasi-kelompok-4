@@ -19,25 +19,25 @@ Asal komponen: hardening SSH/firewall/Lynis dari P12 (Salma), otomasi deploy dan
 
 - VM vanilla **Rocky Linux / RHEL 10** atau **Ubuntu 24.04**, minimal 1 vCPU, 1 GB RAM, 10 GB disk.
 - Akses root/sudo dan koneksi internet ke repositori paket distro.
-- `git` untuk clone repositori, atau `tar` bila repositori dikirim sebagai arsip. Rocky Minimal tidak menyertakan keduanya: `dnf install -y git tar` (temuan uji VM bersih server-uas, 6 Des 2026).
+- `git` untuk clone repositori, atau `tar` bila repositori dikirim sebagai arsip. Rocky Minimal tidak menyertakan keduanya: `dnf install -y git tar` (temuan uji VM bersih server-uas, 6 dan 8 Des 2026).
+- Koneksi internet stabil: deploy pertama mengunduh nginx dan MariaDB. Pada uji 6 Des deploy selesai 92 detik, pada uji 8 Des dengan jaringan lambat 545 detik.
 - Port 80/TCP dapat dijangkau dari klien. Port 22 tetap terbuka untuk administrasi.
 - Paket yang dipasang otomatis: nginx, mariadb-server, python3, gettext (envsubst), curl, cronie/cron, httpd-tools/apache2-utils (ApacheBench).
 
 ## 3. Prosedur Deployment
 
 ### 3.1 Replikasi VM bersih (zero prompt)
-Cara yang sudah diuji (paket arsip dikirim dari laptop Windows lewat PowerShell ke VM `server-uas` 192.168.0.228):
-```
-scp $env:USERPROFILE\Downloads\tbp-kelompok-4.tar.gz root@192.168.0.228:/tmp/
-ssh -t root@192.168.0.228 "dnf install -y -q tar && rm -rf /tmp/tbp-deploy && mkdir /tmp/tbp-deploy && tar xzf /tmp/tbp-kelompok-4.tar.gz -C /tmp/tbp-deploy && cd /tmp/tbp-deploy && ./scripts/deploy_all.sh --env=production && ./tests/verify_health.sh --full"
-```
-Lewat GitHub (repositori Kelompok 4: `https://github.com/minecraftmulty122-alt/tbp-sistem-operasi-kelompok-4.git`):
+Perintah standar penguji sesuai slide P15 (diuji di VM bersih `server-uas`, 8 Des 2026). Rocky Minimal belum membawa git, jadi git dipasang dulu:
 ```
 dnf install -y git
 git clone https://github.com/minecraftmulty122-alt/tbp-sistem-operasi-kelompok-4.git /tmp/tbp-deploy
-cd /tmp/tbp-deploy && sudo bash scripts/deploy_all.sh --env=production && sudo bash tests/verify_health.sh --full
+cd /tmp/tbp-deploy
+sudo ./scripts/deploy_all.sh --env=production
+./tests/verify_health.sh --full
 ```
-Skrip dijalankan dengan `bash` agar tidak bergantung pada izin eksekusi file hasil clone.
+Dari laptop Windows, semua perintah di atas dapat dijalankan lewat PowerShell dengan `ssh -t root@<IP VM>` (IP dicek dulu dengan `ip a` di VM).
+Izin eksekusi skrip tersimpan di repositori (mode 100755, commit dd0fcd9), sehingga `./scripts/...` langsung dapat dijalankan setelah clone.
+Alternatif tanpa internet ke GitHub: kirim arsip `tbp-kelompok-4.tar.gz` lewat `scp`, pasang `tar`, bongkar ke `/tmp/tbp-deploy`, lalu jalankan dua perintah yang sama (diuji 6 Des 2026).
 Kriteria lulus: tanpa input interaktif, `EXIT CODE: 0`, durasi < 5 menit, verifikasi penuh "LULUS".
 
 ### 3.2 Yang dilakukan `deploy_all.sh`
@@ -126,13 +126,22 @@ Catatan: durasi 477 detik melewati target < 5 menit karena kecepatan unduh paket
 - Chaos kill -9: PID 3335 -> 3491, **MTTR 0,62 detik** (target < 2 detik: LULUS).
 - Stress 10.000 request c=50 + kill -9 PID 3491 di tengah beban: 1 respons non-2xx (0,01%, request yang sedang diproses saat proses dibunuh), 228,33 req/detik, p99 354 ms; PID 3491 -> 3713 active; journalctl: KILL 14:59:02.695 -> Started 14:59:03.025 (±0,33 detik).
 
+**Uji final dari repositori GitHub (resmi P15)** — VM `server-uas` diinstal ulang (Rocky Linux 10.2 Minimal vanilla, snapshot `bersih`, IP 192.168.8.30, 8 Des 2026 15:25 WIB). Sebelum deploy: nginx, mariadb-server, dan git belum terpasang. Langkah manual: `dnf install -y git`. Perintah persis slide: `git clone`, `sudo ./scripts/deploy_all.sh --env=production`, `./tests/verify_health.sh --full`.
+- Deploy dari nol: **545 detik** (real 9m4,8s), EXIT CODE 0, tanpa prompt. Durasi melewati target < 5 menit karena jaringan saat uji lambat (kecepatan clone tercatat 11 KiB/detik); skrip sama dengan uji 6 Des yang selesai 92 detik.
+- Deploy ulang (uji idempotensi): **4 detik**, EXIT CODE 0, user/boolean SELinux terdeteksi "sudah tersedia/aktif", health check 6/6 lulus.
+- Verifikasi penuh 9/9 lulus + 6/6 cek dasar; chaos kill -9 PID 3367 -> 3922, **MTTR 0,37 detik**.
+- Stress 10.000 request c=50 + kill -9 PID 3922: 1 request gagal (0,01%), 1.209,78 req/detik, p99 106 ms; PID 3922 -> 5232 active; journalctl KILL 15:34:49.073 -> Started 15:34:49.431 (±0,36 detik).
+- Scan kredensial: `git ls-files` tanpa `.env`; `DB_PASS=` hanya berisi placeholder `GANTI_PASSWORD_INI` di `.env.example`; password asli hanya di `/etc/webapp/webapp.env` (izin 600, root).
+
 ### 6.4 Riwayat revisi dokumen
 | Versi | Tanggal | Perubahan |
 |---|---|---|
 | 0.1 | 6 Des 2026 | Penyusunan awal dan uji di VM Ubuntu 24.04 |
 | 0.2 | 6 Des 2026 | Hasil uji Rocky server-davin, opsi install_weak_deps=False |
 | 1.0 | 6 Des 2026 | Hasil uji resmi VM bersih server-uas, prasyarat tar/git di Rocky Minimal, playbook OOM/DB/jaringan |
+| 1.1 | 8 Des 2026 | Izin eksekusi skrip di repositori, prosedur git clone persis slide, uji final dari GitHub + idempotensi + scan kredensial |
 
 ### 6.5 Handover
-- Rilis final: `git tag -a v1.0.0-final -m "UK5 Kelompok 4 final"` lalu `git push origin v1.0.0-final`.
+- Repositori: https://github.com/minecraftmulty122-alt/tbp-sistem-operasi-kelompok-4 (Public).
+- Rilis final: tag `v1.0.0-final` dibuat lewat menu Releases GitHub (atau `git tag -a v1.0.0-final -m "UK5 Kelompok 4 final"` lalu `git push origin v1.0.0-final`) setelah seluruh anggota selesai commit.
 - Kredensial: hanya `.env.example` yang di-commit; `.env` dan `logs/` di `.gitignore`.

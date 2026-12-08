@@ -25,8 +25,8 @@ Internet / Client
 ```
 dnf install -y git
 git clone https://github.com/minecraftmulty122-alt/tbp-sistem-operasi-kelompok-4.git /tmp/tbp-deploy && cd /tmp/tbp-deploy
-sudo bash scripts/deploy_all.sh --env=production
-sudo bash tests/verify_health.sh --full
+sudo ./scripts/deploy_all.sh --env=production
+./tests/verify_health.sh --full
 ```
 `.env` dibuat otomatis (password acak) bila belum ada. Detail lengkap: lihat `RUNBOOK.md`.
 
